@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>بوابة الإدارة | BAHRAIN DELIVERY</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="style.css">
+    
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
+    <style>
+        /* تنسيق القائمة الجانبية المخفية */
+        .sidebar-admin {
+            position: fixed;
+            right: -260px;
+            top: 0;
+            bottom: 0;
+            width: 250px;
+            background: #2c3e50;
+            z-index: 2000;
+            box-shadow: -5px 0 15px rgba(0,0,0,0.3);
+            transition: 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            display: flex;
+            flex-direction: column;
+            padding-top: 20px;
+        }
+
+        .sidebar-admin.active { right: 0; }
+
+        .sidebar-overlay {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.5);
+            display: none;
+            z-index: 1500;
+        }
+
+        .sidebar-item {
+            color: #ecf0f1;
+            padding: 15px 20px;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            cursor: pointer;
+            border-bottom: 1px solid #34495e;
+            transition: 0.3s;
+        }
+
+        .sidebar-item:hover { background: #34495e; color: #27ae60; }
+        .sidebar-item.logout-btn { color: #e74c3c; border-top: 2px solid #34495e; margin-top: auto; }
+        .sidebar-item.logout-btn:hover { background: #c0392b; color: white; }
+
+        .menu-toggle { font-size: 24px; cursor: pointer; color: white; transition: 0.3s; }
+        .header-icon-btn { font-size: 20px; color: white; cursor: pointer; transition: 0.3s; }
+        .header-icon-btn:hover { color: #27ae60; }
+
+        #main-app { margin-right: 0; transition: 0.3s; }
+        .header, .bottom-nav { right: 0 !important; }
+
+        /* تنسيقات النافذة المنبثقة (Modal) لتفاصيل الطلبات */
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.6); z-index: 3000; display: none;
+            justify-content: center; align-items: center; padding: 20px;
+        }
+        .modal-content {
+            background: #fff; width: 100%; max-width: 500px;
+            border-radius: 12px; max-height: 90vh; overflow-y: auto;
+            position: relative; padding: 20px; box-shadow: 0 5px 20px rgba(0,0,0,0.3);
+        }
+        .close-modal-btn {
+            position: absolute; top: 15px; left: 15px;
+            background: #DA291C; color: white; border: none;
+            width: 32px; height: 32px; border-radius: 50%;
+            font-weight: bold; cursor: pointer; display: flex;
+            justify-content: center; align-items: center; font-size: 16px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2); transition: 0.2s;
+        }
+        .close-modal-btn:hover { background: #c0392b; transform: scale(1.1); }
+
+        /* تنسيقات صفحة المالية الجديدة */
+        .fin-tab-btn { flex: 1; padding: 15px; border: none; background: #eee; font-weight: bold; cursor: pointer; font-size: 14px; transition: 0.3s; color:#555; }
+        .fin-tab-btn.active { background: #005EB8; color: white; }
+        .fin-sub-tab { padding: 10px 15px; background: #f4f6f9; border: 1px solid #ddd; cursor: pointer; font-size: 13px; margin-bottom: 5px; border-radius: 6px; transition: 0.3s; flex:1; text-align:center; font-weight:bold; color:#555;}
+        .fin-sub-tab.active { background: #27ae60; color: white; border-color: #27ae60; }
+        
+        .ledger-row { background:#fff; border:1px solid #eee; padding:12px; border-radius:8px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center; box-shadow:0 1px 3px rgba(0,0,0,0.02);}
+        .ledger-row.add { border-right: 4px solid #27ae60; }
+        .ledger-row.sub { border-right: 4px solid #DA291C; }
+        .ledger-row.fb { border-right: 4px solid #f39c12; background:#fffbf2; border: 1px solid #f39c12; }
+    </style>
+</head>
+<body>
+
+    <div class="sidebar-overlay" id="overlay" onclick="toggleSidebar()"></div>
+
+    <div class="sidebar-admin" id="adminSidebar">
+        <div style="padding: 20px; text-align: center; border-bottom: 2px solid #34495e;">
+            <h3 style="color: white; margin: 0; font-size: 18px;">قائمة الإدارة</h3>
+        </div>
+
+        <div class="sidebar-item" onclick="switchPage('pricing')">
+            <i class="fas fa-file-invoice-dollar"></i> <span>صفحة التسعيرة</span>
+        </div>
+        
+        <div class="sidebar-item" onclick="switchPage('pending-drivers')">
+            <i class="fas fa-user-plus"></i> <span>قبول المناديب الجدد</span>
+        </div>
+
+        <div class="sidebar-item" onclick="switchPage('collections')">
+            <i class="fas fa-hand-holding-usd"></i> <span>مبالغ التحصيل للزبائن</span>
+        </div>
+        
+        <div class="sidebar-item" onclick="switchPage('ratings')">
+            <i class="fas fa-star"></i> <span>تقييمات المندوبين</span>
+        </div>
+        
+        <div class="sidebar-item" onclick="switchPage('complaints')">
+            <i class="fas fa-exclamation-triangle"></i> <span>بلاغات الزبائن</span>
+        </div>
+
+        <div class="sidebar-item" onclick="switchPage('financials')">
+            <i class="fas fa-chart-line"></i> <span>المالية والأرباح</span>
+        </div>
+
+        <div class="sidebar-item" onclick="switchPage('reports'); populateDriversForReports(); populateCustomersForReports();">
+            <i class="fas fa-file-pdf"></i> <span>مركز التقارير (PDF)</span>
+        </div>
+        
+        <div class="sidebar-item" onclick="verifyLogsAccess()">
+            <i class="fas fa-clipboard-list"></i> <span>سجل الإدارة 🔒</span>
+        </div>
+
+        <div class="sidebar-item logout-btn" onclick="logout()">
+            <i class="fas fa-sign-out-alt"></i> <span>تسجيل الخروج</span>
+        </div>
+    </div>
+
+    <div id="auth-screen">
+        <div class="auth-card" id="login-form">
+            <h2 class="auth-title"><i class="fas fa-user-shield"></i> بوابة الإدارة</h2>
+            <div class="input-box"><input type="tel" id="admin-phone" placeholder="رقم الهاتف"></div>
+            <div class="input-box"><input type="password" id="admin-pass" placeholder="كلمة المرور"></div>
+            <button class="btn-primary" onclick="adminLogin()">تسجيل الدخول</button>
+            <p class="link-text" onclick="showReg()">طلب حساب جديد</p>
+        </div>
+        <div class="auth-card" id="reg-form" style="display:none;">
+            <h2 class="auth-title success-color">إنشاء حساب إدارة</h2>
+            <div class="input-box"><input type="text" id="reg-name" placeholder="الاسم"></div>
+            <div class="input-box"><input type="tel" id="reg-phone" placeholder="الهاتف"></div>
+            <div class="input-box"><input type="password" id="reg-pass" placeholder="كلمة السر"></div>
+            <button class="btn-primary btn-success-bg" onclick="registerAdmin()">إرسال الطلب</button>
+            <p class="link-text" onclick="showLogin()">العودة</p>
+        </div>
+    </div>
+
+    <div id="main-app" style="display:none;">
+        <div class="header" style="display: flex; justify-content: space-between; align-items: center; padding: 0 20px;">
+            <div class="header-title">
+                <i class="fas fa-crown crown-icon"></i> الإدارة المركزية
+            </div>
+            <div class="header-icons" style="display: flex; align-items: center; gap: 18px;">
+                <i class="fas fa-users header-icon-btn" onclick="switchPage('all-customers')" title="قاعدة الزبائن"></i>
+                <i class="fas fa-id-card-alt header-icon-btn" onclick="switchPage('all-drivers')" title="سجل المندوبين"></i>
+                <div style="width: 1px; height: 24px; background: rgba(255,255,255,0.3);"></div>
+                <i class="fas fa-bars menu-toggle" onclick="toggleSidebar()" title="فتح القائمة"></i>
+            </div>
+        </div>
+
+        <div id="page-waiting" class="page-section" style="display:block;">
+            <h3 class="page-title"><i class="fas fa-clock"></i> طلبات جديدة</h3>
+            <div id="list-waiting">جاري التحميل...</div>
+        </div>
+
+        <div id="page-active" class="page-section" style="display:none;">
+            <h3 class="page-title"><i class="fas fa-motorcycle"></i> طلبات نشطة</h3>
+            <div id="list-active">جاري التحميل...</div>
+        </div>
+
+        <div id="page-create-order" class="page-section" style="display:none;">
+            <h3 class="page-title"><i class="fas fa-plus-circle"></i> إنشاء طلب شامل للزبون</h3>
+            
+            <div style="background:#fff; padding:20px; border-radius:12px; border:1px solid #ddd; max-width: 600px; margin: auto; box-shadow: 0 4px 10px rgba(0,0,0,0.05);">
+                 
+                 <label style="font-size:13px; font-weight:bold; color:#333; display:block; margin-bottom:8px;">هاتف الزبون (صاحب الطلب): *</label>
+                 <div style="display:flex; gap:10px; margin-bottom:20px;" dir="ltr">
+                     <input type="tel" id="new-order-u-phone" placeholder="مثال: 33333333" class="search-bar" style="margin-bottom:0; flex:1;">
+                     <select id="new-order-u-cc" class="search-bar" style="margin-bottom:0; width:110px; text-align:left;">
+                         <option value="+973">+973 (BH)</option>
+                         <option value="+966">+966 (SA)</option>
+                         <option value="+971">+971 (AE)</option>
+                         <option value="+965">+965 (KW)</option>
+                         <option value="+968">+968 (OM)</option>
+                         <option value="+974">+974 (QA)</option>
+                     </select>
+                 </div>
+
+                 <div style="background:#fff5f5; padding:15px; border-radius:8px; border:1px solid #ffcccc; margin-bottom: 20px;">
+                    <h4 style="color:#e67e22; margin-top:0; margin-bottom:15px; font-size:15px;"><i class="fas fa-store"></i> 1. بيانات وموقع الاستلام</h4>
+                    
+                    <select id="new-order-p-category" class="search-bar" style="margin-bottom:10px;">
+                        <option value="غير محدد">-- اختر صنف المنتج (اختياري) --</option>
+                        <option value="طعام">طعام</option>
+                        <option value="ملابس">ملابس</option>
+                        <option value="إلكترونيات">إلكترونيات</option>
+                        <option value="وثائق">وثائق</option>
+                        <option value="مستحضرات تجميل">مستحضرات تجميل</option>
+                        <option value="أخرى">أخرى</option>
+                    </select>
+
+                    <input type="tel" id="new-order-p-phone" placeholder="رقم هاتف المحل/المستلم منه *" class="search-bar" style="margin-bottom:10px;">
+                    <input type="text" id="new-order-p-area" placeholder="المنطقة *" class="search-bar" style="margin-bottom:10px;">
+                    <div style="display:flex; gap:10px; margin-bottom:10px;">
+                        <input type="text" id="new-order-p-block" placeholder="المجمع" class="search-bar">
+                        <input type="text" id="new-order-p-road" placeholder="الطريق" class="search-bar">
+                    </div>
+                    <div style="display:flex; gap:10px; margin-bottom:10px;">
+                        <input type="text" id="new-order-p-house" placeholder="المبنى/المحل" class="search-bar">
+                        <input type="text" id="new-order-p-type" placeholder="الشقة (اختياري)" class="search-bar">
+                    </div>
+                    <label style="font-size:12px; color:#555; display:block; margin-bottom:5px;"><i class="fas fa-map-marker-alt" style="color:#e67e22;"></i> رابط موقع الاستلام (Google Maps):</label>
+                    <input type="text" id="new-order-p-link" placeholder="الصق الرابط هنا..." class="search-bar" style="margin-bottom:0;" dir="ltr">
+                 </div>
+
+                 <div style="background:#f0fff4; padding:15px; border-radius:8px; border:1px solid #c8e6c9; margin-bottom: 20px;">
+                    <h4 style="color:#27ae60; margin-top:0; margin-bottom:15px; font-size:15px;"><i class="fas fa-home"></i> 2. بيانات وموقع التسليم</h4>
+                    
+                    <div class="input-group" style="border: 2px solid var(--admin-accent, #3498db); background: #fff; padding:5px; border-radius:6px; margin-bottom:10px;">
+                        <input type="number" id="new-order-d-collection" placeholder="مبلغ التحصيل من الزبون (قيمة المنتج) د.ب *" style="width:100%; border:none; outline:none; padding:8px; text-align:center; font-weight:bold;">
+                    </div>
+                    
+                    <input type="tel" id="new-order-d-phone" placeholder="رقم هاتف الزبون المستلم *" class="search-bar" style="margin-bottom:10px;">
+                    <input type="text" id="new-order-d-area" placeholder="المنطقة *" class="search-bar" style="margin-bottom:10px;">
+                    <div style="display:flex; gap:10px; margin-bottom:10px;">
+                        <input type="text" id="new-order-d-block" placeholder="المجمع" class="search-bar">
+                        <input type="text" id="new-order-d-road" placeholder="الطريق" class="search-bar">
+                    </div>
+                    <div style="display:flex; gap:10px; margin-bottom:10px;">
+                        <input type="text" id="new-order-d-house" placeholder="المنزل/المبنى" class="search-bar">
+                        <input type="text" id="new-order-d-type" placeholder="الشقة (اختياري)" class="search-bar">
+                    </div>
+                    <label style="font-size:12px; color:#555; display:block; margin-bottom:5px;"><i class="fas fa-map-marker-alt" style="color:#27ae60;"></i> رابط موقع التسليم (Google Maps):</label>
+                    <input type="text" id="new-order-d-link" placeholder="الصق الرابط هنا..." class="search-bar" style="margin-bottom:0;" dir="ltr">
+                 </div>
+
+                 <div style="background:#f4f6f9; padding:15px; border-radius:8px; text-align:center;">
+                     <h4 style="color:#2980b9; margin-top:0; margin-bottom:10px;"><i class="fas fa-calculator"></i> 3. الأجرة وطريقة الدفع</h4>
+                     
+                     <div style="display:flex; gap:10px; margin-bottom:15px;">
+                         <input type="number" id="new-order-price" placeholder="أجرة التوصيل (د.ب) *" class="search-bar" style="flex:1;">
+                         <select id="new-order-method" class="search-bar" style="flex:1;">
+                             <option value="Cash">كاش (نقدي عند التسليم)</option>
+                             <option value="Benefit">بنفت بي</option>
+                         </select>
+                     </div>
+                     
+                     <button onclick="submitManualAdminOrder()" class="btn-primary" style="background:#27ae60; width: 100%; font-size: 16px; padding: 15px; display:flex; flex-direction:column; align-items:center; gap:5px;">
+                         <span><i class="fas fa-paper-plane"></i> اعتماد الطلب وإرساله للمناديب</span>
+                     </button>
+                 </div>
+            </div>
+        </div>
+
+        <div id="page-history" class="page-section" style="display:none;">
+            <h3 class="page-title"><i class="fas fa-history"></i> سجل الطلبات</h3>
+            <input type="text" id="search-history" class="search-bar" placeholder="🔍 بحث..." onkeyup="filterList('search-history', 'list-history')">
+            <div id="list-history">جاري التحميل...</div>
+        </div>
+
+        <div id="page-all-customers" class="page-section" style="display:none;">
+            <h3 class="page-title"><i class="fas fa-users"></i> قاعدة الزبائن</h3>
+            <input type="text" id="search-customers" class="search-bar" placeholder="🔍 بحث عن زبون..." onkeyup="filterList('search-customers', 'list-all-customers')">
+            <div id="list-all-customers">جاري التحميل...</div>
+        </div>
+
+        <div id="page-customer-details" class="page-section" style="display:none;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px; background:white; padding:15px; border-radius:12px; box-shadow:0 2px 5px rgba(0,0,0,0.05);">
+                <button onclick="switchPage('all-customers')" style="background:#DA291C; color:white; border:none; padding:8px 15px; border-radius:8px; cursor:pointer; font-weight:bold;"><i class="fas fa-arrow-right"></i> رجوع</button>
+                <h3 id="customer-details-title" style="margin:0; font-size:16px; color:#333;">طلبات الزبون</h3>
+            </div>
+            <div id="list-customer-orders-details">جاري التحميل...</div>
+        </div>
+
+        <div id="page-all-drivers" class="page-section" style="display:none;">
+            <h3 class="page-title"><i class="fas fa-id-card-alt"></i> قاعدة المندوبين</h3>
+            <input type="text" id="search-drivers" class="search-bar" placeholder="🔍 بحث عن مندوب..." onkeyup="filterList('search-drivers', 'list-all-drivers')">
+            <div id="list-all-drivers">جاري التحميل...</div>
+        </div>
+
+        <div id="page-pricing" class="page-section" style="display:none;">
+            <h3 class="page-title"><i class="fas fa-file-invoice-dollar"></i> طلبات بانتظار التسعير</h3>
+            <div id="list-pricing">جاري التحميل...</div>
+        </div>
+
+        <div id="page-pending-drivers" class="page-section" style="display:none;">
+            <h3 class="page-title"><i class="fas fa-user-plus"></i> مناديب بانتظار الموافقة</h3>
+            <div id="list-pending-drivers">جاري التحميل...</div>
+        </div>
+
+        <div id="page-collections" class="page-section" style="display:none;">
+            <h3 class="page-title"><i class="fas fa-hand-holding-usd"></i> مبالغ التحصيل (أمانات الزبائن)</h3>
+            
+            <div style="display:flex; gap:10px; margin-bottom:15px; flex-wrap:wrap;">
+                <button id="col-tab-pending" class="fin-sub-tab active" onclick="switchColTab('pending')">لم يتم التحويل ⏳</button>
+                <button id="col-tab-settled" class="fin-sub-tab" onclick="switchColTab('settled')">تم تحويلهم للمتاجر ✅</button>
+            </div>
+
+            <input type="text" id="search-collections" class="search-bar" placeholder="🔍 بحث برقم الهاتف أو الطلب..." onkeyup="filterList('search-collections', 'list-collections-container')">
+            
+            <div id="list-collections-container">
+                <div id="list-collections-pending" style="display:block;">جاري التحميل...</div>
+                <div id="list-collections-settled" style="display:none;">جاري التحميل...</div>
+            </div>
+        </div>
+
+        <div id="page-ratings" class="page-section" style="display:none;">
+            <h3 class="page-title"><i class="fas fa-star"></i> تقييمات المندوبين</h3>
+            <input type="text" id="search-ratings" class="search-bar" placeholder="🔍 بحث عن مندوب..." onkeyup="filterList('search-ratings', 'list-ratings')">
+            <div id="list-ratings">جاري التحميل...</div>
+        </div>
+
+        <div id="page-driver-ratings-details" class="page-section" style="display:none;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px; background:white; padding:15px; border-radius:12px; box-shadow:0 2px 5px rgba(0,0,0,0.05);">
+                <button onclick="switchPage('ratings')" style="background:#DA291C; color:white; border:none; padding:8px 15px; border-radius:8px; cursor:pointer; font-weight:bold;"><i class="fas fa-arrow-right"></i> رجوع</button>
+                <h3 id="driver-ratings-title" style="margin:0; font-size:16px; color:#333;">تقييمات المندوب</h3>
+            </div>
+            <div id="list-driver-ratings-details">جاري التحميل...</div>
+        </div>
+
+        <div id="page-complaints" class="page-section" style="display:none;">
+            <h3 class="page-title"><i class="fas fa-exclamation-triangle"></i> بلاغات وشكاوى الزبائن</h3>
+            <input type="text" id="search-complaints" class="search-bar" placeholder="🔍 بحث برقم الطلب أو هاتف المندوب..." onkeyup="filterList('search-complaints', 'list-complaints')">
+            <div id="list-complaints">جاري التحميل...</div>
+        </div>
+
+        <div id="page-financials" class="page-section" style="display:none;">
+            <h3 class="page-title"><i class="fas fa-chart-line"></i> الإحصائيات والمراقبة المالية</h3>
+            
+            <div style="display:flex; border-radius:8px; overflow:hidden; border:1px solid #ddd; margin-bottom:20px;">
+                <button id="fin-tab-summaries" class="fin-tab-btn active" onclick="switchFinMainTab('summaries')">الملخصات المالية</button>
+                <button id="fin-tab-monitoring" class="fin-tab-btn" onclick="switchFinMainTab('monitoring')">المراقبة المالية والتفصيل</button>
+            </div>
+
+            <div id="fin-section-summaries" style="display:block;">
+                <div style="margin-bottom:20px; background:#fff; padding:20px; border-radius:12px; box-shadow:0 4px 15px rgba(0,0,0,0.05); text-align:center; border:2px solid #27ae60;">
+                    <label style="font-weight:bold; color:#27ae60; margin-bottom:10px; display:block; font-size:16px;">📅 ابحث عن ملخص مالي بتاريخ معين:</label>
+                    <input type="text" id="fin-date-picker" placeholder="سنة / شهر / يوم (مثال: 2026/04/07)" style="padding:15px; font-size:20px; text-align:center; border:2px solid #ccc; border-radius:8px; font-weight:bold; letter-spacing:2px; width:100%; max-width:350px;" dir="ltr">
+                    <div style="margin-top:15px;">
+                        <button onclick="renderFinSummaries()" class="btn-primary" style="background:#27ae60; padding:12px 30px; font-size:16px; border-radius:8px;"><i class="fas fa-search"></i> عرض الملخص</button>
+                    </div>
+                </div>
+                
+                <div style="display:flex; gap:10px; margin-bottom:15px; flex-wrap:wrap;">
+                    <button id="fin-sub-profit" class="fin-sub-tab active" onclick="switchFinSubTab('profit')">ملخص الأرباح</button>
+                    <button id="fin-sub-liabilities" class="fin-sub-tab" onclick="switchFinSubTab('liabilities')">الالتزامات والأمانات</button>
+                </div>
+                
+                <div id="fin-content-profit" style="display:block;"></div>
+                <div id="fin-content-liabilities" style="display:none;"></div>
+            </div>
+
+            <div id="fin-section-monitoring" style="display:none;">
+                <div style="display:flex; gap:10px; margin-bottom:15px; flex-wrap:wrap;">
+                    <button id="fin-mon-benefit" class="fin-sub-tab active" onclick="switchMonTab('benefit')">فواتير البنفت</button>
+                    <button id="fin-mon-users" class="fin-sub-tab" onclick="switchMonTab('users')">محافظ الزبائن</button>
+                    <button id="fin-mon-drivers" class="fin-sub-tab" onclick="switchMonTab('drivers')">كشف حساب المناديب</button>
+                </div>
+                
+                <div id="fin-mon-content"></div>
+            </div>
+
+        </div>
+
+        <div id="page-reports" class="page-section" style="display:none;">
+            <h3 class="page-title"><i class="fas fa-file-pdf"></i> مركز التقارير والملفات (PDF)</h3>
+
+            <div style="display:flex; gap:10px; margin-bottom:20px;">
+                <button id="btn-rep-orders" class="btn-action active" style="flex:1; padding:15px; font-size:16px; font-weight:bold; background:#005EB8; color:white; border:none; border-radius:8px;" onclick="switchReportTab('orders')"><i class="fas fa-box"></i> قسم الطلبات</button>
+                <button id="btn-rep-drivers" class="btn-action" style="flex:1; padding:15px; font-size:16px; font-weight:bold; background:#ecf0f1; color:#333; border:none; border-radius:8px;" onclick="switchReportTab('drivers')"><i class="fas fa-motorcycle"></i> قسم المناديب</button>
+                <button id="btn-rep-customers" class="btn-action" style="flex:1; padding:15px; font-size:16px; font-weight:bold; background:#ecf0f1; color:#333; border:none; border-radius:8px;" onclick="switchReportTab('customers')"><i class="fas fa-users"></i> قسم الزبائن</button>
+            </div>
+
+            <div id="report-sec-orders" class="admin-card" style="display:block; padding:20px; background:#fff; border-radius:12px; box-shadow:0 4px 15px rgba(0,0,0,0.05); border:2px solid #005EB8;">
+                <h4 style="color:#2c3e50; margin-top:0; margin-bottom:15px;"><i class="fas fa-clipboard-list"></i> السجل التفصيلي الشامل للطلبات</h4>
+                <label style="font-weight:bold; margin-bottom:5px; display:block; color:#555;">اختر الشهر والسنة:</label>
+                <input type="month" id="report-month-orders" style="width:100%; padding:10px; border:1px solid #ccc; border-radius:6px; margin-bottom:15px; font-size:16px;">
+                <button class="btn-primary" style="background:#005EB8; width:100%; padding:15px; font-size:16px; border-radius:8px;" onclick="generateReport('orders')"><i class="fas fa-download"></i> إنشاء وتنزيل تقرير الطلبات (PDF)</button>
+            </div>
+
+            <div id="report-sec-drivers" class="admin-card" style="display:none; padding:20px; background:#fff; border-radius:12px; box-shadow:0 4px 15px rgba(0,0,0,0.05); border:2px solid #34495e;">
+                <h4 style="color:#2c3e50; margin-top:0; margin-bottom:15px;"><i class="fas fa-id-card"></i> تقارير المناديب والبلاغات</h4>
+                <label style="font-weight:bold; margin-bottom:5px; display:block; color:#555;">اختر نوع التقرير:</label>
+                <select id="driver-report-type" style="width:100%; padding:10px; border:1px solid #ccc; border-radius:6px; margin-bottom:15px; font-size:15px;" onchange="toggleDriverReportInputs()">
+                    <option value="driver_finance">الكشف المالي لمندوب محدد</option>
+                    <option value="all_drivers">الملف المالي لجميع المناديب</option>
+                    <option value="complaints">سجل البلاغات والشكاوي</option>
+                </select>
+
+                <div id="rep-driver-select-div" style="display:block;">
+                    <label style="font-weight:bold; margin-bottom:5px; display:block; color:#555;">اختر المندوب:</label>
+                    <select id="report-driver-select" style="width:100%; padding:10px; border:1px solid #ccc; border-radius:6px; margin-bottom:15px; font-size:15px;"></select>
+                </div>
+
+                <div id="rep-driver-month-div" style="display:block;">
+                    <label style="font-weight:bold; margin-bottom:5px; display:block; color:#555;">اختر الشهر والسنة:</label>
+                    <input type="month" id="report-month-drivers" style="width:100%; padding:10px; border:1px solid #ccc; border-radius:6px; margin-bottom:15px; font-size:16px;">
+                </div>
+
+                <button class="btn-primary" style="background:#2e86de; width:100%; padding:15px; font-size:16px; border-radius:8px;" onclick="triggerDriverReport()"><i class="fas fa-file-download"></i> إنشاء وتنزيل التقرير (PDF)</button>
+            </div>
+
+            <div id="report-sec-customers" class="admin-card" style="display:none; padding:20px; background:#fff; border-radius:12px; box-shadow:0 4px 15px rgba(0,0,0,0.05); border:2px solid #8e44ad;">
+                <h4 style="color:#2c3e50; margin-top:0; margin-bottom:15px;"><i class="fas fa-wallet"></i> تقارير الزبائن الشاملة</h4>
+                
+                <label style="font-weight:bold; margin-bottom:5px; display:block; color:#555;">اختر نوع التقرير:</label>
+                <select id="customer-report-type" style="width:100%; padding:10px; border:1px solid #ccc; border-radius:6px; margin-bottom:15px; font-size:15px;" onchange="toggleCustomerReportInputs()">
+                    <option value="customer_orders">سجل طلبات زبون محدد (تفصيلي)</option>
+                    <option value="all_customers_summary">ملخص أرباح وطلبات جميع الزبائن</option>
+                    <option value="all_customers">كشف أرصدة المحافظ لجميع الزبائن</option>
+                </select>
+
+                <div id="rep-customer-select-div" style="display:block;">
+                    <label style="font-weight:bold; margin-bottom:5px; display:block; color:#555;">اختر الزبون:</label>
+                    <select id="report-customer-select" style="width:100%; padding:10px; border:1px solid #ccc; border-radius:6px; margin-bottom:15px; font-size:15px;"></select>
+                </div>
+
+                <button class="btn-primary" style="background:#8e44ad; width:100%; padding:15px; font-size:16px; border-radius:8px;" onclick="triggerCustomerReport()"><i class="fas fa-users-cog"></i> استخراج التقرير (PDF)</button>
+            </div>
+
+            <div id="pdf-container" style="display:none;">
+                <div id="pdf-content" style="padding:40px; background:white; color:black; direction:rtl; font-family:'Segoe UI', sans-serif;">
+                </div>
+            </div>
+        </div>
+
+        <div id="page-logs" class="page-section" style="display:none;">
+            <h3 class="page-title"><i class="fas fa-clipboard-list"></i> سجل نشاطات الإدارة</h3>
+            <input type="text" id="search-logs" class="search-bar" placeholder="🔍 بحث في السجل الأمني..." onkeyup="filterList('search-logs', 'list-admin-logs')">
+            <div id="list-admin-logs">جاري التحميل...</div>
+        </div>
+
+        <div id="page-driver-details" class="page-section" style="display:none;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px; background:white; padding:15px; border-radius:12px; box-shadow:0 2px 5px rgba(0,0,0,0.05);">
+                <button onclick="switchPage('all-drivers')" style="background:#DA291C; color:white; border:none; padding:8px 15px; border-radius:8px; cursor:pointer; font-weight:bold;"><i class="fas fa-arrow-right"></i> رجوع</button>
+                <h3 id="driver-details-title" style="margin:0; font-size:16px; color:#333;">طلبات المندوب</h3>
+            </div>
+            <div id="list-driver-orders-details">جاري التحميل...</div>
+        </div>
+
+        <div class="bottom-nav">
+            <div class="nav-item active" id="nav-waiting" onclick="switchPage('waiting')">
+                <i class="fas fa-clock"></i><span>الجديدة</span>
+            </div>
+            <div class="nav-item" id="nav-active" onclick="switchPage('active')">
+                <i class="fas fa-motorcycle"></i><span>النشطة</span>
+            </div>
+            <div class="nav-item" id="nav-create-order" onclick="switchPage('create-order')">
+                <i class="fas fa-plus-circle"></i><span>إنشاء طلب</span>
+            </div>
+            <div class="nav-item" id="nav-history" onclick="switchPage('history')">
+                <i class="fas fa-history"></i><span>السجل</span>
+            </div>
+        </div>
+    </div>
+
+    <div id="order-details-modal" class="modal-overlay" onclick="if(event.target===this) closeOrderModal()">
+        <div class="modal-content">
+            <button class="close-modal-btn" onclick="closeOrderModal()"><i class="fas fa-times"></i></button>
+            <div id="modal-content-body"></div>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
